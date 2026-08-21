@@ -11,11 +11,25 @@ RapidOCR 官方仓库：https://github.com/RapidAI/RapidOCR
 ## 环境要求
 
 - Python 3.10+
-- Poppler（需要 `pdftoppm`）
+- PDF 渲染默认可使用自包含的 `pypdfium2`；如果系统已安装 Poppler，也可使用 `pdftoppm`
 - Node.js
 - Excel 导出使用 Codex 工作区自带的 `@oai/artifact-tool`
 
 安装 Python 依赖：
+
+```powershell
+.\setup.ps1
+```
+
+`setup.ps1` 会在项目目录创建 `.venv`，安装 `requirements.txt` 中的全部依赖，并验证 `cv2`、RapidOCR、ONNX Runtime、PDFium 和 Word 组件能够正常导入。此后 `run.ps1` 会自动优先使用 `.venv\Scripts\python.exe`。
+
+如果 Python 没有加入 `PATH`，请显式指定：
+
+```powershell
+.\setup.ps1 -Python "C:\Python312\python.exe"
+```
+
+也可以手动安装到当前 Python，但不建议混用多个环境：
 
 ```powershell
 python -m pip install -r requirements.txt
@@ -32,6 +46,7 @@ python -m pip install -r requirements.txt
 | `python build_word.py ...` | 将 OCR 结果转换成可编辑 Word 文件 |
 | `node build_excel.mjs ...` | 将 `structured.json` 转换成 Excel 文件 |
 | `.\run.ps1 ...` | 一键执行 OCR，并按需生成 Excel、Word 或两者 |
+| `.\setup.ps1 ...` | 创建项目虚拟环境并安装、验证 Python 依赖 |
 
 > Python 命令使用双短横线参数，例如 `--ocr-dir`；PowerShell 脚本使用单短横线参数，例如 `-OutputDocx`。
 
@@ -49,7 +64,7 @@ python ocr_pipeline.py <basic|table> [参数]
 | `--input` | 是 | 全部 | 无 | 输入 PDF 文件路径。当前渲染流程以 PDF 为主要输入。 | `--input "C:\docs\input.pdf"` |
 | `--work-dir` | 是 | 全部 | 无 | 中间结果目录。程序会在其中创建 `pages`、`ocr`，并输出 `full_text.txt`；表格模式还会输出 `structured.json`。 | `--work-dir "C:\docs\ocr-output"` |
 | `--dpi` | 否 | 全部 | `240` | PDF 渲染分辨率。普通文档可用 220–240，小字密集表格可用 240–300；数值越高越清晰，但处理更慢、占用更多磁盘。 | `--dpi 300` |
-| `--pdftoppm` | 否 | 全部 | 从 `PATH` 查找 | 显式指定 Poppler 的 `pdftoppm.exe` 路径。当系统没有配置 `PATH` 时使用。 | `--pdftoppm "C:\poppler\bin\pdftoppm.exe"` |
+| `--pdftoppm` | 否 | 全部 | 自动查找；找不到则使用 PDFium | 显式指定 Poppler 的 `pdftoppm.exe` 路径。未指定且系统没有 Poppler 时，会自动使用 `pypdfium2` 渲染，无需额外配置。 | `--pdftoppm "C:\poppler\bin\pdftoppm.exe"` |
 | `--force` | 否 | 全部 | 不启用 | 强制重新 OCR，覆盖复用逻辑。未指定时，已存在的逐页 OCR JSON 会被复用。 | `--force` |
 | `--config` | 是 | 仅 `table` | 无 | 表格识别配置 JSON，定义置信度阈值、列标题、忽略文本和章节页码。 | `--config ".\config.example.json"` |
 
@@ -121,7 +136,7 @@ node build_excel.mjs <structured.json> <output.xlsx>
 | `-Dpi` | 否 | `240` | PDF 渲染分辨率，会传递给 `ocr_pipeline.py --dpi`。 | `-Dpi 300` |
 | `-Python` | 否 | 从 `PATH` 查找 `python` | 显式指定 Python 可执行文件。适合多 Python 环境或虚拟环境。 | `-Python "C:\Python312\python.exe"` |
 | `-Node` | 否 | 从 `PATH` 查找 `node` | 显式指定 Node.js 可执行文件；只有生成 Excel 时才需要。 | `-Node "C:\Program Files\nodejs\node.exe"` |
-| `-Pdftoppm` | 否 | 从 `PATH` 查找 | 显式指定 Poppler 的 `pdftoppm.exe`，会转换成 `ocr_pipeline.py --pdftoppm`。 | `-Pdftoppm "C:\poppler\bin\pdftoppm.exe"` |
+| `-Pdftoppm` | 否 | 自动查找；找不到则使用 PDFium | 显式指定 Poppler 的 `pdftoppm.exe`，会转换成 `ocr_pipeline.py --pdftoppm`。通常可以省略。 | `-Pdftoppm "C:\poppler\bin\pdftoppm.exe"` |
 
 常见组合：
 
@@ -131,6 +146,39 @@ node build_excel.mjs <structured.json> <output.xlsx>
 | 只生成文本 Word | `-InputPdf` + `-OutputDocx` + `-WordMode text` |
 | 只生成表格 Word | `-InputPdf` + `-OutputDocx` + `-WordMode table` |
 | 同时生成 Excel 和 Word | `-InputPdf` + `-OutputXlsx` + `-OutputDocx`，按需设置 `-WordMode` |
+
+### `setup.ps1` 参数
+
+基本格式：
+
+```powershell
+.\setup.ps1 [参数]
+```
+
+| 参数 | 是否必填 | 默认值 | 说明 | 示例 |
+|---|---:|---|---|---|
+| `-Python` | 否 | 自动查找可运行的 `python` / `python3` | 用于创建虚拟环境的基础 Python 解释器。不会采用无法启动的 Microsoft Store 占位程序。 | `-Python "C:\Python312\python.exe"` |
+| `-VenvDir` | 否 | `$PSScriptRoot\.venv` | 虚拟环境目录。通常保持默认，使 `run.ps1` 能自动找到它。 | `-VenvDir "D:\venvs\local-ocr"` |
+
+### 依赖错误处理
+
+如果出现：
+
+```text
+ModuleNotFoundError: No module named 'cv2'
+```
+
+说明运行脚本的 Python 没有安装 OpenCV。`cv2` 是导入模块名，对应的安装包是 `opencv-python-headless`。推荐修复方式：
+
+```powershell
+.\setup.ps1
+```
+
+安装完成后重新运行原来的 `run.ps1` 命令即可。若必须使用现有 Python，可执行：
+
+```powershell
+python -m pip install -r requirements.txt
+```
 
 ## 基础 OCR
 

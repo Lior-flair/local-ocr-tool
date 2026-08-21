@@ -10,7 +10,7 @@ import numpy as np
 from rapidocr import RapidOCR
 
 
-def find_executable(name, explicit=None):
+def find_executable(name, explicit=None, required=True):
     if explicit:
         path = Path(explicit)
         if path.exists():
@@ -19,13 +19,32 @@ def find_executable(name, explicit=None):
     found = shutil.which(name)
     if found:
         return found
-    raise FileNotFoundError(f"{name} is not in PATH; install Poppler or pass --pdftoppm")
+    if required:
+        raise FileNotFoundError(f"{name} is not in PATH; install Poppler or pass --pdftoppm")
+    return None
 
 
 def render_pdf(pdf, pages_dir, dpi, pdftoppm=None):
     pages_dir.mkdir(parents=True, exist_ok=True)
-    exe = find_executable("pdftoppm", pdftoppm)
-    subprocess.run([exe, "-r", str(dpi), "-png", str(pdf), str(pages_dir / "page")], check=True)
+    exe = find_executable("pdftoppm", pdftoppm, required=False)
+    if exe:
+        subprocess.run([exe, "-r", str(dpi), "-png", str(pdf), str(pages_dir / "page")], check=True)
+        return sorted(pages_dir.glob("page-*.png"))
+
+    # Portable fallback: pypdfium2 bundles PDFium and does not require Poppler.
+    import pypdfium2 as pdfium
+
+    document = pdfium.PdfDocument(str(pdf))
+    digits = max(2, len(str(len(document))))
+    scale = dpi / 72.0
+    for index in range(len(document)):
+        page = document[index]
+        bitmap = page.render(scale=scale)
+        image = bitmap.to_pil()
+        image.save(pages_dir / f"page-{index + 1:0{digits}d}.png")
+        bitmap.close()
+        page.close()
+    document.close()
     return sorted(pages_dir.glob("page-*.png"))
 
 

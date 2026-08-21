@@ -11,7 +11,42 @@ param(
   [string]$Pdftoppm
 )
 $ErrorActionPreference = "Stop"
-if (-not $Python) { $Python = (Get-Command python -ErrorAction Stop).Source }
+
+function Test-PythonExecutable([string]$Candidate) {
+  if (-not $Candidate) { return $false }
+  try {
+    & $Candidate -c "import sys" *> $null
+    return $LASTEXITCODE -eq 0
+  } catch {
+    return $false
+  }
+}
+
+if (-not $Python) {
+  $projectPython = "$PSScriptRoot\.venv\Scripts\python.exe"
+  if (Test-PythonExecutable $projectPython) {
+    $Python = $projectPython
+  } else {
+    $commands = Get-Command python, python3 -All -ErrorAction SilentlyContinue
+    foreach ($candidate in (($commands | Select-Object -ExpandProperty Source) | Select-Object -Unique)) {
+      if (Test-PythonExecutable $candidate) {
+        $Python = $candidate
+        break
+      }
+    }
+  }
+}
+
+if (-not (Test-PythonExecutable $Python)) {
+  throw "No usable Python interpreter found. Run .\setup.ps1 first, or pass -Python C:\path\to\python.exe"
+}
+
+$missingModules = & $Python -c "import importlib.util as u; required={'cv2':'opencv-python-headless','rapidocr':'rapidocr','onnxruntime':'onnxruntime','docx':'python-docx','numpy':'numpy','PIL':'Pillow','pypdfium2':'pypdfium2'}; print(', '.join(pkg for mod,pkg in required.items() if u.find_spec(mod) is None))"
+if ($LASTEXITCODE -ne 0) { throw "Unable to inspect Python dependencies using: $Python" }
+if ($missingModules) {
+  throw "Missing Python packages: $missingModules. Run .\setup.ps1 to create the project environment and install requirements.txt."
+}
+
 if (-not $OutputXlsx -and -not $OutputDocx) { throw "Specify at least one of -OutputXlsx or -OutputDocx" }
 if ($OutputXlsx -and -not $Node) { $Node = (Get-Command node -ErrorAction Stop).Source }
 $args = @("$PSScriptRoot\ocr_pipeline.py", "table", "--input", $InputPdf, "--work-dir", $WorkDir, "--config", $Config, "--dpi", $Dpi)
