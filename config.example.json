@@ -1,0 +1,11 @@
+{
+  "dpi": 240,
+  "confidence_threshold": 0.8,
+  "columns": ["版块/功能模块", "一级功能", "二级功能", "功能说明", "备注"],
+  "ignore_text": ["试用水印", "试用", "印", "版块", "功能模块", "一级功能", "二级功能", "功能说明", "备注"],
+  "sections": [
+    {"name": "附件一_功能列表", "title": "附件一 功能列表", "page_start": 1, "page_end": 31},
+    {"name": "第二阶段_迭代计划", "title": "第二阶段功能迭代计划", "page_start": 32, "page_end": 37},
+    {"name": "第三阶段_迭代计划", "title": "第三阶段功能迭代计划", "page_start": 38, "page_end": 43}
+  ]
+}

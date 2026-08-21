@@ -1,0 +1,6 @@
+rapidocr>=3.9.0
+onnxruntime>=1.20.0
+opencv-python-headless>=4.10.0
+numpy>=2.0.0
+Pillow>=11.0.0
+python-docx>=1.2.0
